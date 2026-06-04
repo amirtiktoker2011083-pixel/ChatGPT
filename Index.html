@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXA HUB v3</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#0e0f13;
+  color:white;
+}
+.light{background:#f5f6f8;color:#111}
+
+.top{
+  display:flex;
+  justify-content:space-between;
+  padding:10px;
+  background:#171923;
+}
+
+section{display:none;padding:10px}
+section.active{display:block}
+
+.card{
+  background:#171923;
+  padding:10px;
+  margin:10px 0;
+  border-radius:10px;
+}
+
+button{
+  padding:6px 10px;
+  margin:3px;
+}
+
+input{
+  padding:8px;
+  width:90%;
+}
+
+.bottom{
+  position:fixed;
+  bottom:0;
+  width:100%;
+  display:flex;
+  justify-content:space-around;
+  background:#171923;
+}
+</style>
+</head>
+
+<body>
+
+<div class="top">
+  <div><b>NEXA HUB v3</b></div>
+  <button onclick="toggleTheme()">🌙</button>
+</div>
+
+<!-- LOGIN -->
+<section id="login" class="active">
+  <div class="card">
+    <h3>Login</h3>
+    <input id="user" placeholder="username">
+    <button onclick="login()">Enter</button>
+  </div>
+</section>
+
+<!-- HOME -->
+<section id="home">
+  <div class="card">
+    <h3>Feed</h3>
+    <input id="postText" placeholder="Что нового?">
+    <button onclick="addPost()">Post</button>
+  </div>
+  <div id="feed"></div>
+</section>
+
+<!-- AI -->
+<section id="ai">
+  <div class="card">
+    <h3>AI Studio</h3>
+    <input id="prompt">
+    <button onclick="ai()">Run AI</button>
+    <div id="aiOut"></div>
+  </div>
+</section>
+
+<!-- MARKET -->
+<section id="market">
+  <div class="card">
+    <h3>Balance: <span id="bal">100</span>$</h3>
+  </div>
+
+  <div class="card">
+    <button onclick="buy('Logo Design',20)">Logo - 20$</button>
+    <button onclick="buy('Web Dev',50)">Web - 50$</button>
+  </div>
+
+  <div id="orders"></div>
+</section>
+
+<!-- CHAT -->
+<section id="chat">
+  <div id="chatBox" class="card" style="height:200px;overflow:auto"></div>
+  <input id="msg">
+  <button onclick="send()">Send</button>
+</section>
+
+<!-- PROFILE -->
+<section id="profile">
+  <div class="card">
+    <h3 id="pname"></h3>
+    <p>Posts: <span id="pcount"></span></p>
+  </div>
+</section>
+
+<!-- NAV -->
+<div class="bottom">
+  <button onclick="openTab('home')">🏠</button>
+  <button onclick="openTab('ai')">🤖</button>
+  <button onclick="openTab('market')">🛒</button>
+  <button onclick="openTab('chat')">💬</button>
+  <button onclick="openTab('profile')">🧑</button>
+</div>
+
+<script>
+
+/* ---------- STORAGE ---------- */
+
+let db = JSON.parse(localStorage.getItem("nexa")) || {
+  user:null,
+  balance:100,
+  posts:[],
+  chat:[],
+  orders:[]
+};
+
+function save(){
+  localStorage.setItem("nexa",JSON.stringify(db));
+}
+
+/* ---------- LOGIN ---------- */
+
+function login(){
+  let u=document.getElementById("user").value;
+  db.user=u;
+  save();
+  openTab("home");
+  render();
+}
+
+/* ---------- NAV ---------- */
+
+function openTab(id){
+  document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  render();
+}
+
+/* ---------- THEME ---------- */
+
+function toggleTheme(){
+  document.body.classList.toggle("light");
+}
+
+/* ---------- POSTS + FEED ---------- */
+
+function addPost(){
+  let text=document.getElementById("postText").value;
+  db.posts.push({
+    user:db.user,
+    text,
+    likes:0,
+    comments:[]
+  });
+  save();
+  render();
+}
+
+function like(i){
+  db.posts[i].likes++;
+  save();
+  render();
+}
+
+function renderFeed(){
+  let feed=document.getElementById("feed");
+  feed.innerHTML="";
+
+  db.posts
+    .sort((a,b)=>b.likes-a.likes)
+    .forEach((p,i)=>{
+      let div=document.createElement("div");
+      div.className="card";
+      div.innerHTML=`
+        <b>${p.user}</b><br>
+        ${p.text}<br>
+        ❤️ ${p.likes}
+        <button onclick="like(${i})">Like</button>
+      `;
+      feed.appendChild(div);
+    });
+
+  document.getElementById("pcount").innerText=db.posts.length;
+}
+
+/* ---------- AI ---------- */
+
+function ai(){
+  let p=document.getElementById("prompt").value;
+  let res = "AI: " + p.split("").reverse().join("");
+  document.getElementById("aiOut").innerText=res;
+}
+
+/* ---------- MARKET ---------- */
+
+function buy(item,price){
+  if(db.balance>=price){
+    db.balance-=price;
+    db.orders.push({item,status:"processing"});
+    setTimeout(()=>{
+      db.orders[db.orders.length-1].status="done";
+      save();
+      render();
+    },2000);
+  }
+  save();
+  render();
+}
+
+function renderMarket(){
+  document.getElementById("bal").innerText=db.balance;
+
+  let o=document.getElementById("orders");
+  o.innerHTML="<h3>Orders</h3>";
+
+  db.orders.forEach(x=>{
+    let d=document.createElement("div");
+    d.className="card";
+    d.innerText=x.item+" - "+x.status;
+    o.appendChild(d);
+  });
+}
+
+/* ---------- CHAT ---------- */
+
+function send(){
+  let msg=document.getElementById("msg").value;
+
+  db.chat.push({user:db.user,msg});
+  save();
+  renderChat();
+}
+
+function renderChat(){
+  let box=document.getElementById("chatBox");
+  box.innerHTML="";
+
+  db.chat.forEach(m=>{
+    let d=document.createElement("div");
+    d.innerText=m.user+": "+m.msg;
+    box.appendChild(d);
+  });
+}
+
+/* ---------- PROFILE ---------- */
+
+function renderProfile(){
+  document.getElementById("pname").innerText=db.user;
+  document.getElementById("pcount").innerText=db.posts.length;
+}
+
+/* ---------- RENDER MASTER ---------- */
+
+function render(){
+  renderFeed();
+  renderMarket();
+  renderChat();
+  renderProfile();
+}
+
+/* INIT */
+if(db.user){
+  openTab("home");
+}else{
+  openTab("login");
+}
+
+render();
+
+</script>
+
+</body>
+  </html>
